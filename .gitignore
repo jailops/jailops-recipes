@@ -12,3 +12,6 @@
 *.orig
 *.rej
 .DS_Store
+
+# Scratch files of the person who works here (CI logs, scripts): never part of the repository
+/temp/
