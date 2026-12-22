@@ -20,6 +20,7 @@ The Book is organised by the question **what do I need to do?** A *setup* recipe
 | Entry | What |
 |---|---|
 | [quiet-periodic-and-cron](recipes/quiet-periodic-and-cron/) | periodic reports only what is wrong and writes it to logs, cron spreads its jobs |
+| [custom-package-repository](recipes/custom-package-repository/) | an extra pkg repository for one jail, its public key fetched over https and checked; apply again for the next one |
 
 ### Web & Reverse Proxy
 
@@ -62,6 +63,14 @@ The Book is organised by the question **what do I need to do?** A *setup* recipe
 | [syslog-forwarding](recipes/syslog-forwarding/) | the jail sends its log messages to a log host |
 
 ## Use an entry
+
+Without a clone, name the entry with `book:NAME`, or `book:NAME@REF` for a branch, a tag or a commit of this repository
+([provisioning.md](https://github.com/jailops/jailops/blob/master/docs/provisioning.md)). The client fetches the recipe and its files; your `--vars` file stays local:
+
+    jailops jail apply web -f book:nginx-web-server --vars web.vars --dry-run
+    jailops jail apply web -f book:nginx-web-server@COMMIT --vars web.vars
+
+A commit pins the content; `--sha256 DIGEST` pins it as well, with the digest the client prints. From a clone:
 
     git clone https://github.com/jailops/jailops-recipes.git
     cd jailops-recipes
