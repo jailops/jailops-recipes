@@ -1,5 +1,5 @@
 # nginx-tls-site: one https site with its certificate and key; plain http redirects to it.
-# Needs JailOps >= 0.9.5 and a jail set up by nginx-web-server (or any nginx that includes conf.d/*.conf).
+# Needs JailOps >= 0.9.6 and a jail set up by nginx-web-server (or any nginx that includes conf.d/*.conf).
 #   jailops jail apply web -f recipes/nginx-tls-site/ --vars my.vars --set-file tls_cert=site.crt --set-file tls_key=site.key
 # One site file per site: apply again with another `site` for the next one. It never touches nginx.conf.
 vars:
@@ -10,6 +10,13 @@ vars:
   ssl_dir:        {default: /usr/local/etc/ssl}
   tls_cert:       {required: true}                     # the certificate chain (PEM), given with --set-file
   tls_key:        {secret: true}                       # the private key (PEM), given with --set-file
+requirements:
+  # checked before any step. A requirement's message is always shown; the output of a failed step is not, because the recipe
+  # carries a secret
+  - check: [test, -x, /usr/local/sbin/nginx]
+    message: "nginx is not installed in the jail: apply nginx-web-server first"
+  - check: [grep, -Eq, '^[[:space:]]*include[[:space:]]+[^;#]*conf\.d/\*\.conf', /usr/local/etc/nginx/nginx.conf]
+    message: "/usr/local/etc/nginx/nginx.conf does not include conf.d/*.conf: apply nginx-web-server, or add  include /usr/local/etc/nginx/conf.d/*.conf;  to your own file"
 steps:
   - file:
       path: ${ssl_dir}/${site}.crt
@@ -32,7 +39,8 @@ steps:
       source: files/site.conf
       template: true
 
-  # a broken file stops the recipe before nginx reloads (the running nginx is not touched; the file stays on disk)
+  # a broken file stops the recipe before nginx reloads (the running nginx is not touched; the file stays on disk). It needs
+  # the key just written, so it is a step, and its output is withheld: the README says how to read the reason
   - run: [nginx, -t]
 
   # a reload keeps connections. No guard: it runs at every apply ("executed")

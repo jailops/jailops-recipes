@@ -1,5 +1,5 @@
 # postgresql-database-and-role: one database with one role that owns it and may connect from one network.
-# Needs JailOps >= 0.9.5 and a server set up by small-postgresql-server (PostgreSQL 16 or later with pg_hba.d).
+# Needs JailOps >= 0.9.6 and a server set up by small-postgresql-server (PostgreSQL 16 or later with pg_hba.d).
 #   jailops jail apply db -f recipes/postgresql-database-and-role/ --vars my.vars --set-file db_password=app.password
 # One set of files per database, named after it: apply again with another database, role and password for the next one.
 # The password is a secret variable: it is only in the file below, never in an argument, a log or the SQL text.
@@ -9,22 +9,16 @@ vars:
   client_network: {required: true}      # who may connect: an address with a prefix, for example 10.20.0.0/24
   pg_version:     {default: "17"}
   db_password:    {secret: true}        # given with --set-file
-steps:
-  # names are put into SQL as identifiers by psql; refuse anything that is not a plain name before anything is written
-  - run:
-      - sh
-      - -c
-      - |
-        for v; do
-          case $v in ''|*[!A-Za-z0-9_]*) echo "database and role must be plain names: letters, digits and _" >&2; exit 1 ;; esac
-        done
-      - sh
-      - "${database}"
-      - "${role}"
-
+requirements:
+  # checked before any step, so nothing is written when one fails. A requirement's message is always shown; the output of a
+  # failed step is not, because the recipe carries a secret
+  # names are put into SQL as identifiers by psql: only plain names
+  - check: [sh, -c, 'for v; do case $v in ""|*[!A-Za-z0-9_]*) exit 1 ;; esac; done', sh, "${database}", "${role}"]
+    message: "database and role must be plain names: letters, digits and _"
   # the server must read pg_hba.d (small-postgresql-server adds the line): otherwise the rule below would never be read
-  - run: [sh, -c, 'grep -q "^include_dir pg_hba.d" "$1" || { echo "pg_hba.conf has no include_dir pg_hba.d: set the server up with small-postgresql-server, or add that line yourself (PostgreSQL 16 or later)" >&2; exit 1; }', sh, "/var/db/postgres/data${pg_version}/pg_hba.conf"]
-
+  - check: [grep, -q, "^include_dir pg_hba.d", "/var/db/postgres/data${pg_version}/pg_hba.conf"]
+    message: "/var/db/postgres/data${pg_version}/pg_hba.conf has no line include_dir pg_hba.d: set the server up with small-postgresql-server, or add that line yourself (PostgreSQL 16 or later)"
+steps:
   - dir: {path: /usr/local/etc/pgsetup, mode: "0750", owner: root, group: postgres}
 
   # the password file: the whole content is the secret. It stays in the jail (so in its snapshots), readable by postgres only

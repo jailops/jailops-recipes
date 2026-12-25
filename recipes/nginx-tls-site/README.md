@@ -5,7 +5,7 @@ One https site on nginx with its certificate and private key, a web root, and pl
 Title: Nginx TLS site
 Summary: One https site on nginx with its certificate and key, and http redirecting to https; apply again with another name for the next site.
 Category: Web & Reverse Proxy
-Requires JailOps >= 0.9.5.
+Requires JailOps >= 0.9.6.
 
 ## When to use
 
@@ -14,9 +14,10 @@ Requires JailOps >= 0.9.5.
 ## Assumes
 
 - nginx runs in the jail with a main file that includes `conf.d/*.conf`: that is what `nginx-web-server` sets up. The recipe never touches `nginx.conf`.
+  Both are requirements of the recipe: they are checked before any step, and when nginx is missing or `nginx.conf` has no such `include` the run stops with that message.
 - You have the certificate chain and the private key as files on the machine where you run `jailops`. The key is a secret variable: it is only written to the file in the jail
-  (`0600`, root), and never to the command line, a log, the report or a file on the host. If a step fails, JailOps withholds the output of every step of the run, so run the check
-  yourself to read the reason: `jailops exec web -- nginx -t`.
+  (`0600`, root), and never to the command line, a log, the report or a file on the host. If a step fails, JailOps withholds the output of every step of the run, so a broken file
+  stops the run at `nginx -t` with only `exit status 1 (the output is withheld: the recipe carries a secret)`. To read the reason, run the same check in the jail: `jailops exec web -- nginx -t`.
 
 ## Infrastructure
 
@@ -62,7 +63,7 @@ All files `unchanged`, the page `skipped`, `nginx -t` and the reload `executed`.
 
 Change `example.test.vars` and apply again; only the files that depend on the value change. A key that does not belong to the certificate (or any other broken file) stops the run at `nginx -t`: the
 new files **stay on disk**, the running nginx is not reloaded and keeps serving every site with the configuration it has, and the next reload or start of nginx fails until you apply again with
-good files. To renew a certificate, give the new files and apply again.
+good files. The report shows only the exit status of `nginx -t`: `jailops exec web -- nginx -t` prints the reason. To renew a certificate, give the new files and apply again.
 
 To remove a site: `jailops exec web -- rm /usr/local/etc/nginx/conf.d/SITE.conf`, then reload.
 
@@ -77,4 +78,4 @@ FreeBSD 15.2-STABLE (jails of the minimal image, with `nginx-web-server`), and a
 a second site applied with other values (both answer); `web_root` changed; a key that does not belong to the certificate (`nginx -t` failed, the running nginx kept serving, the next apply with the right key fixed it).
 On 15.2 only, on the hand-made nginx jail of `nginx-web-server` after its site was moved to `conf.d`: the new site was served next to the old one.
 
-Not run: `listen_address=[::]`, a certificate chain with intermediates, renewal of a certificate.
+Not run: `listen_address=[::]`, a certificate chain with intermediates, renewal of a certificate, the two requirements (nginx installed, the `conf.d` include).

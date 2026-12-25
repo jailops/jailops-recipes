@@ -31,10 +31,12 @@ Rules of the steps:
 - Every `run` has a guard (`creates` or `unless`) unless it is a check or a reload; the check or the reload is an unguarded `run` with a comment that says so. Nothing is deleted that the recipe did not make; a step never
   empties or replaces data without a guard.
 - A recipe must not be able to lock people out or lose data: check before you close (`ssh-key-only-access` checks the keys first), keep the old file when you replace a whole one, scope what you delete (`postgresql-nightly-backup`).
+- In a recipe with a secret, JailOps withholds the output of a failed step, so a message printed by a step is never seen. A check that only exists to give a reason is a
+  `requirement` (its message is always shown); a step that needs the secret and can fail (`nginx -t` after the key is written) is named in the README with the command that shows the reason.
 - Values reach a shell as arguments (`sh -c 'script' sh "${value}"`), never inside the text of the script. `$${` writes a literal `${`.
 - Names in everything: `example.test`, `192.0.2.0/24`, `10.20.0.0/24`, `2001:db8::`. No customer or host names, no names of other tools, no names of tools that wrote it.
 
 ## Check
 
 `sh check.sh` checks every entry offline, with `jailops jail apply --validate` and no daemon, jail or network (the client must be 0.9.5 or later: `JAILOPS=/path/to/jailops sh check.sh`). It checks the files, the README, the variables against
-`config.example`, that there is no key or password-looking value, that every action of the workflow is pinned to a commit SHA, and that `recipes/index.json` is up to date. That file is what the website reads to list the recipes; after you add or change an entry, run `sh check.sh --write-index` and commit the result. It runs on every push and pull request (`.github/workflows/check.yml`).
+`config.example`, that a recipe with a secret prints no message from a step (`>&2`), that there is no key or password-looking value, that every action of the workflow is pinned to a commit SHA, and that `recipes/index.json` is up to date. That file is what the website reads to list the recipes; after you add or change an entry, run `sh check.sh --write-index` and commit the result. It runs on every push and pull request (`.github/workflows/check.yml`).
