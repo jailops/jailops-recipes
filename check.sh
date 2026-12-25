@@ -10,6 +10,7 @@
 #   - README.md: a line `Title: ...`, a line `Summary: ...` (one sentence, at most 150 characters), a line `Category: ...` with one of the eight categories, a line `Requires JailOps >= 0.9.5` (or later),
 #     the sections of CONTRIBUTING.md, and "What was run" as the last section
 #   - config.example gives every variable of recipe.yaml, except the secret ones, which must not be in it
+#   - a recipe with a secret variable prints no message from a step (`>&2`): the output of a failed step is withheld, a reason belongs in requirements:
 #   - `jailops jail apply --validate -f ENTRY --vars ENTRY/config.example`, with a placeholder for every secret variable
 #   - no private key, no password-looking value, no address outside the documentation and private ranges
 # and for the repository: every action of .github/workflows is pinned to a commit SHA, and recipes/index.json (the one file the website
@@ -106,6 +107,11 @@ for entry in $entries; do
 	for n in $(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' "$d/config.example"); do
 		printf '%s\n' "$decl" | grep -qx "$n" || bad "config.example gives $n, which recipe.yaml does not declare"
 	done
+
+	# a recipe with a secret: the output of a failed step is withheld, so a message a step prints for the user is never seen
+	if [ -n "$secret" ] && grep -v '^[[:space:]]*#' "$d/recipe.yaml" | grep -q '>&2'; then
+		bad "recipe.yaml has a secret and a step that prints a message (>&2): the output of a failed step is withheld, so make the check a requirement (its message is always shown)"
+	fi
 
 	# validation: the client renders and validates the recipe on this machine (a project name is required, none is contacted)
 	args=

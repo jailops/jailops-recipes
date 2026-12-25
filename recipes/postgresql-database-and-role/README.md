@@ -5,7 +5,7 @@ One database, one role that owns it, and the rule that lets that role connect fr
 Title: PostgreSQL database and role
 Summary: One database, the role that owns it, and the rule that lets that role connect from one network; apply again for the next database.
 Category: Databases
-Requires JailOps >= 0.9.5.
+Requires JailOps >= 0.9.6.
 
 ## When to use
 
@@ -13,11 +13,11 @@ Requires JailOps >= 0.9.5.
 
 ## Assumes
 
-- A server set up by `small-postgresql-server` (or any PostgreSQL 16 or later whose `pg_hba.conf` has the line `include_dir pg_hba.d`). The recipe checks the line and stops with the reason if it is missing,
-  so a rule is never written where the server would not read it.
-- `database` and `role` are plain names: letters, digits and `_`. Anything else is refused before something is written.
+- A server set up by `small-postgresql-server` (or any PostgreSQL 16 or later whose `pg_hba.conf` has the line `include_dir pg_hba.d`). This is a requirement of the recipe: it is checked before any step, and when the line is missing
+  the run stops with that message, so a rule is never written where the server would not read it.
+- `database` and `role` are plain names: letters, digits and `_`. This is a requirement too: anything else stops the run with that message before something is written.
 - The password is a file on the machine where you run `jailops`; it is a secret variable and appears only in a file in the jail. If a step fails, JailOps withholds the output of every step of the run
-  (it could contain the password), so the report names the step and its exit status only. To read the reason, run the SQL by hand: `jailops exec db -- su postgres -c 'psql -X -f /usr/local/etc/pgsetup/DATABASE.sql'` (the file holds no password; it does what the step does, including setting the password).
+  (it could contain the password), so the report names the step and its exit status only (`exit status 1 (the output is withheld: the recipe carries a secret)`); the messages of the requirements are always shown. To read the reason, run the SQL by hand: `jailops exec db -- su postgres -c 'psql -X -f /usr/local/etc/pgsetup/DATABASE.sql'` (the file holds no password; it does what the step does, including setting the password).
 
 ## Infrastructure
 
@@ -64,8 +64,8 @@ The files are `unchanged`. The SQL run is unguarded on purpose: it sets the pass
 
 FreeBSD 15.2-STABLE (server from `small-postgresql-server`, a client jail with `psql`), and again on 16.0-CURRENT: `--validate`; `--dry-run`; apply; apply again; a login from the client jail with the password (accepted), with a wrong password (refused), to another database (refused);
 a second database and role by applying again (both work, neither can use the other's database); the password changed (the old one refused, the new one accepted); `client_network` changed to another network (the client refused) and back;
-a name that is not a plain name (refused by the first check). With `log_statement = 'all'`, `log_min_duration_statement = 0` and `log_min_error_statement = error` and a rule that wrote `local0` to a file: the same `ALTER ROLE` typed as SQL text was in that log in clear;
+a name that is not a plain name (refused before anything was written). With `log_statement = 'all'`, `log_min_duration_statement = 0` and `log_min_error_statement = error` and a rule that wrote `local0` to a file: the same `ALTER ROLE` typed as SQL text was in that log in clear;
 the recipe, run successfully and run failing at `ALTER ROLE` (a reserved role), left no copy of the password in the log, in `/var/log/messages`, anywhere in the jail but the two password files, or on the host (its database, logs, audit). On a PostgreSQL made by hand
-without `pg_hba.d` the recipe stopped with the reason; after `small-postgresql-server` set it up, the role and database worked from the client jail.
+without `pg_hba.d` the recipe stopped before anything was written; after `small-postgresql-server` set it up, the role and database worked from the client jail.
 
-Not run: a server with `pg_stat_statements` loaded, PostgreSQL 16 or 18, a password with spaces or quotes.
+Not run: a server with `pg_stat_statements` loaded, PostgreSQL 16 or 18, a password with spaces or quotes; the two checks in their present form, as requirements (the runs above had them as steps).
